@@ -1,0 +1,24 @@
+{
+  "name": "결제 올림",
+  "short_name": "결제올림",
+  "description": "현장 작업자 결제 청구 앱",
+  "start_url": "./site-report.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#FF6B35",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%23FF6B35'/><text x='96' y='115' font-size='90' text-anchor='middle' font-family='sans-serif'>📋</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%23FF6B35'/><text x='256' y='320' font-size='260' text-anchor='middle' font-family='sans-serif'>📋</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

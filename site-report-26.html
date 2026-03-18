@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>결제 올림</title>
+
+<!-- PWA -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="결제올림">
+<meta name="theme-color" content="#FF6B35">
+<link rel="manifest" href="manifest.json">
+
+<!-- iOS 아이콘 (인라인 SVG → base64) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMyIiBmaWxsPSIjRkY2QjM1Ii8+PHRleHQgeD0iOTYiIHk9IjExNSIgZm9udC1zaXplPSI5MCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiPvCfk4s8L3RleHQ+PC9zdmc+">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#FF6B35;--orange2:#ff9a00;
+  --dark:#0f172a;--card:#1e293b;--border:#334155;
+  --muted:#64748b;--text:#f1f5f9;--sub:#94a3b8;
+  --green:#22c55e;--red:#ef4444;
+  --kakao:#FEE500;--kakao-dark:#191919;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif;background:var(--dark);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding-bottom:60px;}
+
+.header{width:100%;max-width:480px;background:linear-gradient(135deg,#1e3a5f 0%,var(--orange) 100%);padding:24px 20px 20px;border-radius:0 0 28px 28px;box-shadow:0 8px 32px rgba(255,107,53,0.28);position:relative;overflow:hidden;}
+.header::before{content:'';position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,0.07);}
+.header-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.site-name-wrap{display:flex;align-items:center;gap:8px;flex:1;min-width:0;}
+.site-name{font-size:19px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hbtn{flex-shrink:0;border-radius:9px;padding:8px 13px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;border:1.5px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.15);color:#fff;}
+.worker-badge{margin-top:14px;background:rgba(255,255,255,0.15);border-radius:14px;padding:10px 16px;display:inline-block;}
+.worker-name{font-size:19px;font-weight:800;color:#fff;}
+.date-text{font-size:13px;color:rgba(255,255,255,0.72);margin-top:3px;}
+
+.body{width:100%;max-width:480px;padding:18px 16px 0;display:flex;flex-direction:column;gap:14px;}
+.card{background:var(--card);border-radius:20px;padding:20px 18px;box-shadow:0 2px 14px rgba(0,0,0,0.32);}
+.step-label{font-size:11px;font-weight:800;color:var(--orange);letter-spacing:2.5px;margin-bottom:6px;}
+.card-title{font-size:17px;font-weight:800;color:var(--text);margin-bottom:14px;}
+
+/* 달력 */
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.cal-month{font-size:16px;font-weight:800;color:var(--text);}
+.cal-nav{background:var(--border);border:none;color:var(--sub);border-radius:8px;width:34px;height:34px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.cal-dow{text-align:center;font-size:11px;font-weight:800;color:var(--muted);padding-bottom:6px;}
+.cal-dow:first-child{color:#f87171;} .cal-dow:last-child{color:#60a5fa;}
+.cal-day{aspect-ratio:1;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--sub);cursor:pointer;border:2px solid transparent;background:var(--dark);}
+.cal-day.sun{color:#f87171;} .cal-day.sat{color:#60a5fa;}
+.cal-day.empty{background:transparent;cursor:default;}
+.cal-day.today{border-color:var(--orange);color:var(--orange);}
+.cal-day.selected{background:var(--orange);color:#fff;font-weight:900;border-color:var(--orange);}
+.cal-day.selected.sun,.cal-day.selected.sat{color:#fff;}
+.cal-sel-count{margin-top:10px;text-align:center;font-size:13px;color:var(--muted);}
+.cal-sel-count strong{color:var(--orange);}
+
+/* 금액 */
+.seg{display:flex;gap:6px;margin-bottom:12px;}
+.seg-btn{flex:1;padding:10px 0;border-radius:10px;border:2px solid var(--border);background:transparent;color:var(--sub);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s;}
+.seg-btn.on{border-color:var(--orange);background:rgba(255,107,53,0.12);color:var(--orange);}
+.amount-row{display:flex;align-items:center;gap:12px;}
+.amount-display{font-size:30px;font-weight:900;color:var(--orange);letter-spacing:-1px;}
+.ebtn{background:var(--border);border:none;color:var(--sub);border-radius:10px;padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit;white-space:nowrap;}
+.inline-edit{display:flex;gap:8px;align-items:center;}
+.iinput{flex:1;background:var(--dark);border:2px solid var(--orange);color:#fff;border-radius:10px;padding:11px 12px;font-size:18px;font-weight:700;font-family:inherit;}
+.iinput:focus{outline:none;}
+.sbtn{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;}
+.amount-note{font-size:12px;color:var(--muted);margin-top:6px;}
+.total-row{margin-top:10px;background:var(--dark);border-radius:10px;padding:11px 14px;}
+.total-line{display:flex;justify-content:space-between;align-items:center;padding:3px 0;}
+.total-label{font-size:12px;color:var(--muted);font-weight:700;}
+.total-amount{font-size:20px;font-weight:900;color:var(--orange);}
+.total-sub{font-size:12px;color:var(--sub);}
+.day-list{display:flex;flex-direction:column;gap:7px;max-height:220px;overflow-y:auto;}
+.day-item{display:flex;align-items:center;gap:8px;background:var(--dark);border-radius:10px;padding:9px 12px;}
+.day-date{font-size:13px;font-weight:700;color:var(--text);min-width:70px;}
+.dinput{flex:1;background:var(--card);border:1.5px solid var(--border);color:#fff;border-radius:8px;padding:8px 10px;font-size:15px;font-weight:700;font-family:inherit;text-align:right;}
+.dinput:focus{outline:none;border-color:var(--orange);}
+
+/* 세금 섹션 */
+.tax-info{margin-top:10px;background:rgba(255,107,53,0.07);border:1px solid rgba(255,107,53,0.2);border-radius:10px;padding:12px 14px;}
+.tax-row{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;}
+.tax-key{color:var(--muted);font-weight:600;}
+.tax-val{color:var(--text);font-weight:700;}
+.tax-val.highlight{color:var(--orange);font-size:15px;font-weight:900;}
+
+/* 계좌 */
+.account-box{margin-top:12px;background:var(--dark);border-radius:12px;padding:13px;}
+.account-top{display:flex;align-items:center;justify-content:space-between;}
+.account-label{font-size:12px;color:var(--muted);font-weight:700;}
+.account-value{font-size:14px;color:var(--sub);font-weight:600;margin-top:5px;word-break:break-all;}
+.account-edit-wrap{margin-top:9px;display:flex;gap:8px;}
+.ainput{flex:1;background:var(--card);border:1.5px solid var(--orange);color:#fff;border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit;}
+.ainput:focus{outline:none;}
+.asave{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;}
+
+/* 신분 */
+.id-input-wrap{display:flex;flex-direction:column;gap:8px;}
+.idinput{width:100%;background:var(--dark);border:1.5px solid var(--border);color:#fff;border-radius:10px;padding:12px 14px;font-size:15px;font-family:inherit;}
+.idinput:focus{outline:none;border-color:var(--orange);}
+.id-warn{font-size:11px;color:var(--muted);margin-top:4px;padding:8px 10px;background:rgba(255,107,53,0.06);border-radius:8px;line-height:1.6;}
+
+/* 청구 버튼 */
+.claim-btn{width:100%;padding:22px 0;border-radius:18px;border:none;background:linear-gradient(135deg,var(--orange),var(--orange2));color:#fff;font-size:20px;font-weight:900;cursor:pointer;font-family:inherit;box-shadow:0 8px 28px rgba(255,107,53,0.38);letter-spacing:-0.5px;transition:opacity 0.2s,transform 0.1s;display:flex;align-items:center;justify-content:center;gap:10px;}
+.claim-btn:active{transform:scale(0.97);}
+.claim-btn:disabled{opacity:0.35;cursor:not-allowed;transform:none;box-shadow:none;}
+.claim-hint{text-align:center;font-size:13px;color:var(--muted);margin-top:10px;line-height:2.1;}
+
+/* 기타경비 */
+.expense-item{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.expense-name{flex:1.2;background:var(--dark);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;}
+.expense-name:focus{outline:none;border-color:var(--orange);}
+.expense-amt{flex:1;background:var(--dark);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;text-align:right;}
+.expense-amt:focus{outline:none;border-color:var(--orange);}
+.expense-del{flex-shrink:0;width:34px;height:34px;background:var(--red);color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.expense-add-btn{width:100%;padding:16px 0;border-radius:12px;border:2px dashed var(--orange);background:rgba(255,107,53,0.06);color:var(--orange);font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px;}
+.expense-add-btn:active{background:rgba(255,107,53,0.08);}
+.expense-total{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--dark);border-radius:10px;margin-top:10px;}
+.expense-total-label{font-size:13px;color:var(--muted);font-weight:700;}
+.expense-total-val{font-size:18px;font-weight:900;color:var(--orange);}
+
+/* 모달 */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;z-index:9999;}
+.overlay.hidden{display:none;}
+.modal{background:var(--card);border-radius:22px;padding:26px 22px;width:88%;max-width:380px;}
+.modal-title{font-size:18px;font-weight:900;color:var(--text);margin-bottom:5px;}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.6;}
+.mlabel{font-size:13px;color:var(--sub);font-weight:700;display:block;margin-bottom:6px;}
+.minput{display:block;width:100%;background:var(--dark);border:2px solid var(--border);color:#fff;border-radius:10px;padding:15px 14px;font-size:17px;margin-bottom:14px;font-family:inherit;-webkit-appearance:none;}
+.minput:focus{outline:none;border-color:var(--orange);}
+.mrow{display:flex;gap:10px;margin-top:4px;}
+.mbtn-s{flex:1;padding:15px 0;border-radius:14px;border:1.5px solid var(--border);background:var(--dark);color:var(--sub);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;}
+.mbtn-p{flex:2;padding:15px 0;border-radius:14px;border:none;background:linear-gradient(135deg,var(--orange),var(--orange2));color:#fff;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;}
+
+/* CONFIRM */
+.confirm-card{background:var(--card);border-radius:24px;padding:26px 20px;width:92%;max-width:420px;margin-top:26px;}
+.confirm-title{font-size:20px;font-weight:900;color:var(--text);margin-bottom:18px;text-align:center;}
+.crow{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--border);gap:10px;}
+.clabel{font-size:13px;color:var(--muted);font-weight:700;white-space:nowrap;}
+.cval{font-size:14px;color:var(--text);font-weight:700;text-align:right;word-break:break-all;}
+.camount{font-size:21px;color:var(--orange);font-weight:900;}
+.msg-box{background:var(--dark);border-radius:14px;padding:14px;margin-bottom:14px;}
+.msg-label{font-size:11px;font-weight:800;color:var(--orange);letter-spacing:2px;margin-bottom:8px;}
+.msg-text{font-size:13px;color:var(--text);line-height:1.9;white-space:pre-wrap;word-break:break-all;}
+.kakao-btn{width:100%;padding:20px 0;border-radius:14px;border:none;background:var(--kakao);color:var(--kakao-dark);font-size:19px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 18px rgba(254,229,0,0.3);}
+.kakao-btn:active{transform:scale(0.97);}
+.kakao-sub{text-align:center;font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7;}
+
+/* DONE */
+.done-card{background:var(--card);border-radius:24px;padding:36px 22px;width:92%;max-width:420px;margin-top:40px;text-align:center;}
+.done-icon{font-size:60px;margin-bottom:12px;}
+.done-title{font-size:26px;font-weight:900;color:var(--green);margin-bottom:10px;}
+.done-sub{font-size:14px;color:var(--sub);margin-bottom:20px;}
+.done-box{background:var(--dark);border-radius:14px;padding:18px;text-align:left;line-height:2;}
+.done-date{font-size:13px;color:var(--muted);margin-top:14px;}
+.dl-btn{margin-top:12px;width:100%;padding:15px 0;border-radius:14px;border:2px solid var(--orange);background:transparent;color:var(--orange);font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;}
+.restart-btn{margin-top:10px;width:100%;padding:15px 0;border-radius:14px;border:none;background:var(--border);color:var(--sub);font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;}
+
+.hidden{display:none!important;}
+.page{width:100%;display:flex;flex-direction:column;align-items:center;}
+</style>
+</head>
+<body>
+
+<!-- ===== REPORT ===== -->
+<div id="page-report" class="page">
+  <div class="header">
+    <div class="header-top">
+      <div style="flex:1;min-width:0;">
+        <div class="site-name-wrap">
+          <span class="site-name" id="header-site">📍 여수 학동 현장</span>
+          <button class="hbtn" onclick="openModal('modal-site')">✏️</button>
+        </div>
+        <div class="date-text" id="today-date"></div>
+      </div>
+      <button class="hbtn" onclick="openModal('modal-profile')">👷 프로필</button>
+    </div>
+    <div class="worker-badge" onclick="openModal('modal-profile')" style="cursor:pointer;">
+      <span class="worker-name" id="header-name">이름 미설정</span>
+      <span style="font-size:12px;color:rgba(255,255,255,0.6);margin-left:6px;">✏️</span>
+    </div>
+  </div>
+
+  <!-- PWA 설치 배너 -->
+  <div id="pwa-banner" style="display:none;width:100%;max-width:480px;background:linear-gradient(135deg,#1e293b,#334155);padding:12px 16px;align-items:center;justify-content:space-between;gap:10px;border-bottom:2px solid var(--orange);">
+    <div>
+      <div style="font-size:13px;font-weight:800;color:var(--text);">📲 앱으로 설치하기</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">홈 화면에서 바로 실행 가능</div>
+    </div>
+    <button onclick="installPWA()" style="background:var(--orange);color:#fff;border:none;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">설치하기</button>
+  </div>
+
+  <div class="body">
+
+    <!-- STEP 1 달력 -->
+    <div class="card">
+      <div class="step-label">STEP 1</div>
+      <div class="card-title">📅 작업 날짜 선택</div>
+      <div class="cal-header">
+        <button class="cal-nav" onclick="calMove(-1)">‹</button>
+        <span class="cal-month" id="cal-month"></span>
+        <button class="cal-nav" onclick="calMove(1)">›</button>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-dow">일</div><div class="cal-dow">월</div><div class="cal-dow">화</div>
+        <div class="cal-dow">수</div><div class="cal-dow">목</div><div class="cal-dow">금</div>
+        <div class="cal-dow">토</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="cal-sel-count" id="cal-sel-count">날짜를 선택해주세요 (복수 선택 가능)</div>
+    </div>
+
+    <!-- STEP 2 금액 + 세금 -->
+    <div class="card">
+      <div class="step-label">STEP 2</div>
+      <div class="card-title">💰 청구 금액 &amp; 세금</div>
+
+      <!-- 고용 형태 -->
+      <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;">고용 형태</div>
+      <div class="seg" style="margin-bottom:14px;">
+        <button class="seg-btn on" id="emp-daily"      onclick="setEmpType('daily')">📋 일용직</button>
+        <button class="seg-btn"   id="emp-freelance"  onclick="setEmpType('freelance')">💼 프리랜서</button>
+        <button class="seg-btn"   id="emp-biz"        onclick="setEmpType('biz')">🧾 개인사업자</button>
+      </div>
+
+      <!-- 금액 모드 -->
+      <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;">금액 적용 방식</div>
+      <div class="seg">
+        <button class="seg-btn on" id="mode-uniform"    onclick="setAmountMode('uniform')">📋 일률 적용</button>
+        <button class="seg-btn"    id="mode-individual" onclick="setAmountMode('individual')">✏️ 날짜별 개별</button>
+      </div>
+
+      <!-- 일률 -->
+      <div id="uniform-section">
+        <div id="amount-display-wrap" class="amount-row">
+          <span class="amount-display" id="amount-display">350,000원</span>
+          <button class="ebtn" onclick="startEditAmount()">✏️ 수정</button>
+        </div>
+        <div id="amount-input-wrap" class="inline-edit hidden">
+          <input class="iinput" type="number" id="amount-input" placeholder="금액">
+          <button class="sbtn" onclick="saveAmount()">확인</button>
+        </div>
+        <div class="amount-note">기본 일당 350,000원 · 연장 시 수정</div>
+      </div>
+
+      <!-- 개별 -->
+      <div id="individual-section" class="hidden">
+        <div class="day-list" id="day-list"></div>
+      </div>
+
+      <!-- 메시지 금액 표시 선택 -->
+      <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px;margin-top:14px;">메시지에 포함할 금액</div>
+      <div class="seg" style="margin-bottom:0;">
+        <button class="seg-btn on" id="msg-gross-btn" onclick="setMsgAmtMode('gross')">세전 금액</button>
+        <button class="seg-btn"   id="msg-net-btn"   onclick="setMsgAmtMode('net')">실수령액 (세후)</button>
+        <button class="seg-btn"   id="msg-both-btn"  onclick="setMsgAmtMode('both')">둘 다 표시</button>
+      </div>
+
+      <!-- 세금 계산 -->
+      <div class="tax-info" id="tax-info"></div>
+
+      <!-- 최종 합계 -->
+      <div id="final-total-box" style="display:none;background:rgba(255,107,53,0.08);border:1.5px solid rgba(255,107,53,0.3);border-radius:14px;padding:14px 16px;margin-top:14px;"></div>
+
+      <!-- 계좌 -->
+      <div class="account-box">
+        <div class="account-top">
+          <span class="account-label">🏦 입금 계좌</span>
+          <button class="ebtn" id="account-edit-btn" onclick="toggleAccountEdit()">✏️ 변경</button>
+        </div>
+        <div class="account-value" id="account-display">미설정</div>
+        <div id="account-edit-wrap" class="account-edit-wrap hidden">
+          <input class="ainput" type="text" id="account-input" placeholder="예) 국민 123-456-789012">
+          <button class="asave" onclick="saveAccount()">저장</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3 신분 정보 선택사항 -->
+    <div class="card">
+      <div class="step-label">STEP 3 · 선택사항</div>
+      <div class="card-title">🪪 신분 정보 첨부</div>
+      <div class="seg">
+        <button class="seg-btn on" id="id-btn-none"     onclick="setIdMode('none')">미첨부</button>
+        <button class="seg-btn"    id="id-btn-resident" onclick="setIdMode('resident')">주민번호</button>
+      </div>
+      <div id="id-resident-section" class="id-input-wrap hidden">
+        <input class="idinput" type="text" id="resident-number" placeholder="예) 800101-1234567" maxlength="14" oninput="fmtResident(this)">
+        <div class="id-warn">⚠️ 주민번호는 카카오톡 메시지에 포함 전송됩니다. 수신자 외 유출 주의.</div>
+      </div>
+
+    </div>
+
+    <!-- STEP 4 특기사항 -->
+    <div class="card">
+      <div class="step-label">STEP 4 · 선택사항</div>
+      <div class="card-title">📝 특기사항</div>
+      <textarea id="remark-input" oninput="S.remark=this.value"
+        placeholder="예) 연장 2시간 / 자재비 포함 / 우천작업 등"
+        style="width:100%;min-height:80px;background:var(--dark);border:1.5px solid var(--border);color:var(--text);border-radius:10px;padding:12px 14px;font-size:14px;font-family:inherit;resize:vertical;line-height:1.7;"></textarea>
+    </div>
+
+    <!-- STEP 5 기타경비 -->
+    <div class="card">
+      <div class="step-label">STEP 5 · 선택사항</div>
+      <div class="card-title">🧾 기타 경비</div>
+      <div id="expense-list"></div>
+      <button class="expense-add-btn" onclick="addExpense()">
+        <span style="font-size:24px;line-height:1;font-weight:900;">＋</span>
+        <span style="font-size:16px;">경비 항목 추가하기</span>
+      </button>
+      <div class="expense-total" id="expense-total" style="display:none;">
+        <span class="expense-total-label">경비 합계</span>
+        <span class="expense-total-val" id="expense-total-val">0원</span>
+      </div>
+    </div>
+
+    <button class="claim-btn" id="claim-btn" disabled onclick="goConfirm()">
+      <svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.48 2 10.8c0 2.7 1.56 5.1 3.96 6.6l-.96 3.6 4.14-2.7c.9.18 1.8.3 2.86.3 5.52 0 10-3.48 10-7.8S17.52 3 12 3z" fill="white"/></svg>
+      결제 올림
+    </button>
+    <div class="claim-hint" id="claim-hint"></div>
+  </div>
+</div>
+
+<!-- ===== CONFIRM ===== -->
+<div id="page-confirm" class="page hidden">
+  <div class="confirm-card">
+    <div class="confirm-title">📋 최종 확인 후 전송</div>
+    <div class="crow"><span class="clabel">이름/호칭</span><span class="cval" id="c-name"></span></div>
+    <div class="crow"><span class="clabel">현장</span><span class="cval" id="c-site"></span></div>
+    <div class="crow"><span class="clabel">작업 날짜</span><span class="cval" id="c-dates"></span></div>
+    <div class="crow"><span class="clabel">고용 형태</span><span class="cval" id="c-emp"></span></div>
+    <div class="crow"><span class="clabel">세전 금액</span><span class="cval" id="c-gross"></span></div>
+    <div class="crow"><span class="clabel">공제액</span><span class="cval" id="c-deduct" style="color:var(--red);"></span></div>
+    <div class="crow"><span class="clabel">신분 정보</span><span class="cval" id="c-id"></span></div>
+    <div class="crow"><span class="clabel">입금 계좌</span><span class="cval" id="c-account" style="font-size:13px;"></span></div>
+    <div class="crow" id="c-expense-row" style="display:none;"><span class="clabel">기타 경비</span><span class="cval" id="c-expense" style="color:var(--orange);"></span></div>
+    <div class="crow" id="c-total-row" style="display:none;border:none;margin-bottom:4px;"><span class="clabel" style="color:var(--text);font-weight:800;">총 합계</span><span class="camount" id="c-total"></span></div>
+    <div class="crow" style="border:none;margin-bottom:4px;"><span class="clabel">실수령액</span><span class="camount" id="c-amount"></span></div>
+    <div style="border-top:1px solid var(--border);margin:10px 0 14px;"></div>
+    <div class="msg-box">
+      <div class="msg-label">카카오톡 전송 메시지</div>
+      <div class="msg-text" id="msg-preview"></div>
+    </div>
+    <button class="kakao-btn" onclick="doKakaoSend()">
+      <svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.48 2 10.8c0 2.7 1.56 5.1 3.96 6.6l-.96 3.6 4.14-2.7c.9.18 1.8.3 2.86.3 5.52 0 10-3.48 10-7.8S17.52 3 12 3z" fill="#191919"/></svg>
+      카카오톡으로 전송하기
+    </button>
+    <div class="kakao-sub" id="kakao-sub-txt">📱 카카오톡 앱이 바로 열립니다</div>
+    <div class="mrow" style="margin-top:12px;">
+      <button class="mbtn-s" onclick="show('page-report')">← 수정</button>
+      <button class="mbtn-p" onclick="goSimulate()">완료 처리 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DONE ===== -->
+<div id="page-done" class="page hidden">
+  <div class="done-card">
+    <div class="done-icon">✅</div>
+    <div class="done-title">청구 완료!</div>
+    <div class="done-sub">전송된 메시지 내용</div>
+    <div class="done-box" id="done-msg"></div>
+    <div class="done-date" id="done-date"></div>
+    <button class="dl-btn" onclick="downloadFile()">⬇️ 작업 보고서 다운로드</button>
+    <button class="restart-btn" onclick="restart()">새로 작성하기 🔄</button>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div id="modal-profile" class="overlay hidden" onclick="overlayClose(event,'modal-profile')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">👷 프로필 설정</div>
+    <div class="modal-sub">저장하면 다음부터 자동으로 채워집니다.</div>
+    <label class="mlabel">이름</label>
+    <input class="minput" id="m-name" type="text" placeholder="예) 홍길동" autocomplete="off">
+    <label class="mlabel">호칭 <span style="color:var(--muted);font-weight:400;">(반장, 목수, 기사, 팀장 등)</span></label>
+    <input class="minput" id="m-title" type="text" placeholder="예) 반장" autocomplete="off">
+    <label class="mlabel">입금 계좌번호</label>
+    <input class="minput" id="m-account" type="text" placeholder="예) 국민 123-456-789012" autocomplete="off">
+    <div class="mrow">
+      <button class="mbtn-s" id="profile-cancel-btn" onclick="closeModal('modal-profile')">취소</button>
+      <button class="mbtn-p" onclick="saveProfile()">저장하기 ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- SITE MODAL -->
+<div id="modal-site" class="overlay hidden" onclick="overlayClose(event,'modal-site')">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">📍 현장명 변경</div>
+    <div class="modal-sub">현장 이름을 변경합니다.</div>
+    <label class="mlabel">현장 이름</label>
+    <input class="minput" id="m-site" type="text" placeholder="예) 여수 학동 현장" autocomplete="off">
+    <div class="mrow">
+      <button class="mbtn-s" onclick="closeModal('modal-site')">취소</button>
+      <button class="mbtn-p" onclick="saveSite()">저장하기 ✓</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== STATE ===== */
+var S={
+  name:'', jobTitle:'반장', account:'', site:'여수 학동 현장',
+  amount:350000,amountMode:'uniform',empType:'daily',
+  selectedDates:[],individualAmounts:{},
+  idMode:'none',residentNum:'',idFileUrl:'',
+  msgAmtMode:'gross',
+  remark:'',
+  expenses:[]  // [{name:'', amount:0}]
+};
+var calYear,calMonth;
+
+/* ===== 세금 계산 =====
+  일용직: 근로소득세 = (일급 - 150,000) × 6% × 0.45 (세액공제 45%)
+          지방소득세 = 근로소득세 × 10%
+  4대보험: 국민연금 4.5%, 건강보험 3.545%, 장기요양 건강보험의 12.95%, 고용보험 0.9%
+*/
+function calcTax(dailyAmt, days, empType){
+  // dailyAmt: 1일 금액, days: 일수
+  var gross = dailyAmt * days;
+  var deduct = 0, detail = {};
+  if(empType === 'daily'){
+    // 일용직 근로소득세 계산 (2024년 기준)
+    // 1일 비과세: 150,000원
+    // 과세표준 = (일당 - 150,000) × 0.55 (근로소득공제 45%)
+    // 산출세액 = 과세표준 × 6%
+    // 세액공제 = 산출세액 × 55% (근로소득세액공제)
+    // 납부세액 = 산출세액 - 세액공제
+    // → 최종: (일당 - 150,000) × 0.55 × 0.06 × (1 - 0.55) = × 0.01485
+    var perDay = 0;
+    if(dailyAmt > 150000){
+      var taxBase = (dailyAmt - 150000) * 0.55;
+      var sanChul = Math.floor(taxBase * 0.06);
+      var taxCredit = Math.floor(sanChul * 0.55);
+      perDay = sanChul - taxCredit;
+    }
+    var incomeTax = perDay * days;
+    var localTax  = Math.floor(incomeTax * 0.1);
+    deduct = incomeTax + localTax;
+    detail = {
+      '일당 비과세 한도': '150,000원',
+      '근로소득세': incomeTax.toLocaleString('ko-KR')+'원',
+      '지방소득세(10%)': localTax.toLocaleString('ko-KR')+'원',
+      '합계 공제': deduct.toLocaleString('ko-KR')+'원'
+    };
+  } else if(empType === 'freelance'){
+    // 프리랜서 사업소득 3.3% (소득세 3% + 지방소득세 0.3%)
+    var incomeTax33  = Math.floor(gross * 0.03);
+    var localTax33   = Math.floor(gross * 0.003);
+    deduct = incomeTax33 + localTax33;
+    detail = {
+      '소득세(3%)':       incomeTax33.toLocaleString('ko-KR')+'원',
+      '지방소득세(0.3%)': localTax33.toLocaleString('ko-KR')+'원',
+      '합계 공제(3.3%)':  deduct.toLocaleString('ko-KR')+'원'
+    };
+  } else {
+    // 개인사업자 — 부가세 10% 별도, 원천징수 없음
+    // 세금계산서 발행 기준: 공급가액 + 부가세 10%
+    var vat = Math.floor(gross * 0.1);
+    deduct = 0; // 원천징수 없음 (부가세는 별도 납부)
+    detail = {
+      '공급가액(세전)': gross.toLocaleString('ko-KR')+'원',
+      '부가세(10%)':   vat.toLocaleString('ko-KR')+'원 (별도 청구)',
+      '원천징수':      '없음'
+    };
+  }
+  return {gross:gross, deduct:deduct, net:gross-deduct, detail:detail};
+}
+
+/* ===== INIT ===== */
+window.addEventListener('DOMContentLoaded',function(){
+  try{
+    var n=localStorage.getItem('fn_name'), t=localStorage.getItem('fn_title'), a=localStorage.getItem('fn_account'), si=localStorage.getItem('fn_site');
+    if(n) S.name=n; if(t) S.jobTitle=t; if(a) S.account=a; if(si) S.site=si;
+  }catch(e){}
+
+  var now=new Date(); calYear=now.getFullYear(); calMonth=now.getMonth();
+  var ds=now.toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+  document.getElementById('today-date').textContent=ds;
+  document.getElementById('done-date').textContent=ds;
+
+  setIdMode('none'); setMsgAmtMode('gross'); renderCal(); renderExpenses(); refreshUI(); renderTax(); renderFinalTotal(); updateClaimBtn();
+
+  if(!S.name||!S.account){
+    document.getElementById('profile-cancel-btn').style.display='none';
+    openModal('modal-profile');
+  }
+});
+
+function trySave(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function refreshUI(){
+  document.getElementById('header-name').textContent    =S.name?S.name+' '+S.jobTitle:'이름 미설정';
+  document.getElementById('header-site').textContent    ='📍 '+S.site;
+  document.getElementById('account-display').textContent=S.account||'미설정';
+}
+
+/* ===== 모달 ===== */
+function openModal(id){
+  if(id==='modal-profile'){
+    document.getElementById('m-name').value    = S.name;
+    document.getElementById('m-title').value   = S.jobTitle || '반장';
+    document.getElementById('m-account').value = S.account;
+    document.getElementById('profile-cancel-btn').style.display = (S.name&&S.account) ? '' : 'none';
+  }
+  if(id==='modal-site') document.getElementById('m-site').value = S.site;
+  document.getElementById(id).classList.remove('hidden');
+}
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+function overlayClose(e,id){if(e.target===document.getElementById(id)) closeModal(id);}
+
+function saveProfile(){
+  var n = document.getElementById('m-name').value.trim();
+  var t = document.getElementById('m-title').value.trim() || '반장';
+  var a = document.getElementById('m-account').value.trim();
+  if(!n){ alert('이름을 입력해주세요.'); document.getElementById('m-name').focus(); return; }
+  if(!a){ alert('계좌번호를 입력해주세요.'); document.getElementById('m-account').focus(); return; }
+  S.name=n; S.jobTitle=t; S.account=a;
+  trySave('fn_name',n); trySave('fn_title',t); trySave('fn_account',a);
+  refreshUI(); closeModal('modal-profile'); updateClaimBtn();
+}
+function saveSite(){
+  var s=document.getElementById('m-site').value.trim();
+  if(!s){alert('현장명을 입력해주세요.');return;}
+  S.site=s;trySave('fn_site',s);refreshUI();closeModal('modal-site');
+}
+
+/* ===== 달력 ===== */
+function pad(n){return n<10?'0'+n:''+n;}
+function fmtKey(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d);}
+function todayKey(){var n=new Date();return fmtKey(n.getFullYear(),n.getMonth(),n.getDate());}
+function renderCal(){
+  document.getElementById('cal-month').textContent=calYear+'년 '+(calMonth+1)+'월';
+  var first=new Date(calYear,calMonth,1).getDay(), last=new Date(calYear,calMonth+1,0).getDate();
+  var today=todayKey(), html='';
+  for(var i=0;i<first;i++) html+='<div class="cal-day empty"></div>';
+  for(var d=1;d<=last;d++){
+    var key=fmtKey(calYear,calMonth,d), dow=new Date(calYear,calMonth,d).getDay();
+    var cls='cal-day'+(dow===0?' sun':dow===6?' sat':'');
+    if(key===today) cls+=' today';
+    if(S.selectedDates.indexOf(key)>=0) cls+=' selected';
+    html+='<div class="'+cls+'" onclick="toggleDate(\''+key+'\')">'+d+'</div>';
+  }
+  document.getElementById('cal-grid').innerHTML=html;
+  var n=S.selectedDates.length;
+  document.getElementById('cal-sel-count').innerHTML=n?'<strong>'+n+'일</strong> 선택됨':'날짜를 선택해주세요 (복수 선택 가능)';
+}
+function calMove(dir){calMonth+=dir;if(calMonth>11){calMonth=0;calYear++;}if(calMonth<0){calMonth=11;calYear--;}renderCal();}
+function toggleDate(key){
+  var idx=S.selectedDates.indexOf(key);
+  if(idx>=0){S.selectedDates.splice(idx,1);delete S.individualAmounts[key];}
+  else{S.selectedDates.push(key);S.selectedDates.sort();S.individualAmounts[key]=S.amount;}
+  renderCal();renderDayList();renderTax();updateClaimBtn();
+}
+
+/* ===== 금액 ===== */
+function setEmpType(t){
+  S.empType=t;
+  document.getElementById('emp-daily').classList.toggle('on',t==='daily');
+  document.getElementById('emp-freelance').classList.toggle('on',t==='freelance');
+  document.getElementById('emp-biz').classList.toggle('on',t==='biz');
+  renderTax();
+}
+function setAmountMode(m){
+  S.amountMode=m;
+  document.getElementById('mode-uniform').classList.toggle('on',m==='uniform');
+  document.getElementById('mode-individual').classList.toggle('on',m==='individual');
+  document.getElementById('uniform-section').classList.toggle('hidden',m!=='uniform');
+  document.getElementById('individual-section').classList.toggle('hidden',m!=='individual');
+  if(m==='individual') renderDayList();
+  renderTax();
+}
+function startEditAmount(){
+  document.getElementById('amount-display-wrap').classList.add('hidden');
+  document.getElementById('amount-input-wrap').classList.remove('hidden');
+  document.getElementById('amount-input').value=S.amount;
+  document.getElementById('amount-input').focus();
+}
+function saveAmount(){
+  var v=parseInt(document.getElementById('amount-input').value,10);
+  if(!isNaN(v)&&v>0){
+    S.amount=v;
+    document.getElementById('amount-display').textContent=v.toLocaleString('ko-KR')+'원';
+    S.selectedDates.forEach(function(k){S.individualAmounts[k]=v;});
+    renderDayList();
+  }
+  document.getElementById('amount-input-wrap').classList.add('hidden');
+  document.getElementById('amount-display-wrap').classList.remove('hidden');
+  renderTax();
+}
+function renderDayList(){
+  var list=document.getElementById('day-list');
+  if(!S.selectedDates.length){list.innerHTML='<div style="text-align:center;color:var(--muted);font-size:13px;padding:14px 0;">STEP 1에서 날짜를 먼저 선택해주세요</div>';return;}
+  var dows=['(일)','(월)','(화)','(수)','(목)','(금)','(토)'];
+  list.innerHTML=S.selectedDates.map(function(key){
+    var p=key.split('-'), label=parseInt(p[1])+'월'+parseInt(p[2])+'일'+dows[new Date(+p[0],+p[1]-1,+p[2]).getDay()];
+    var val=S.individualAmounts[key]||S.amount;
+    return '<div class="day-item"><span class="day-date">'+label+'</span>'
+      +'<input class="dinput" type="number" value="'+val+'" oninput="updateInd(\''+key+'\',this.value)"/>'
+      +'<span style="font-size:13px;color:var(--sub);">원</span></div>';
+  }).join('');
+  renderTax();
+}
+function updateInd(key,val){var v=parseInt(val,10);S.individualAmounts[key]=isNaN(v)||v<0?0:v;renderTax();}
+
+/* ===== 세금 렌더 ===== */
+function getGrossTotal(){
+  if(S.amountMode==='uniform') return S.amount*S.selectedDates.length;
+  var t=0;S.selectedDates.forEach(function(k){t+=(S.individualAmounts[k]||0);});return t;
+}
+function renderTax(){
+  var days = S.selectedDates.length;
+  if(days===0){
+    document.getElementById('tax-info').innerHTML='<div style="font-size:12px;color:var(--muted);text-align:center;padding:6px 0;">날짜 선택 후 세금이 계산됩니다</div>';
+    return;
+  }
+
+  // ── 계산 ──
+  var gross=0, deduct=0, net=0, detail={};
+  if(S.empType==='daily'){
+    // 일용직 정확 계산
+    if(S.amountMode==='uniform'){
+      var r=calcTax(S.amount,days,'daily');
+      gross=r.gross; deduct=r.deduct; net=r.net; detail=r.detail;
+    } else {
+      S.selectedDates.forEach(function(k){
+        var r=calcTax(S.individualAmounts[k]||0,1,'daily');
+        gross+=r.gross; deduct+=r.deduct;
+      });
+      net=gross-deduct;
+      detail={'합계 공제':deduct.toLocaleString('ko-KR')+'원'};
+    }
+  } else if(S.empType==='freelance'){
+    // 프리랜서 3.3%
+    if(S.amountMode==='uniform'){
+      var r=calcTax(S.amount,days,'freelance');
+      gross=r.gross; deduct=r.deduct; net=r.net; detail=r.detail;
+    } else {
+      S.selectedDates.forEach(function(k){
+        var r=calcTax(S.individualAmounts[k]||0,1,'freelance');
+        gross+=r.gross; deduct+=r.deduct;
+      });
+      net=gross-deduct;
+      detail={'합계 공제(3.3%)':deduct.toLocaleString('ko-KR')+'원'};
+    }
+  } else {
+    // 개인사업자 - 원천징수 없음, 부가세 10% 별도
+    if(S.amountMode==='uniform'){
+      gross = S.amount * days; deduct = 0; net = gross;
+    } else {
+      S.selectedDates.forEach(function(k){ gross += (S.individualAmounts[k]||0); });
+      deduct = 0; net = gross;
+    }
+    detail = {};
+  }
+
+  // 3.3% 비교 (일용직일 때만)
+  var deduct33 = Math.floor(gross*0.033);
+  var net33    = gross - deduct33;
+
+  // ── HTML 렌더 ──
+  var empLabel = S.empType==='daily' ? '일용직 근로소득세'
+    : S.empType==='freelance' ? '프리랜서 사업소득 3.3%'
+    : '개인사업자 (세금계산서)';
+  var rows = '';
+
+  // 세전
+  rows += '<div style="font-size:11px;font-weight:800;color:var(--orange);letter-spacing:1.5px;margin-bottom:10px;">💡 세금 계산</div>';
+  rows += '<div class="tax-row"><span class="tax-key">세전 금액</span><span class="tax-val" style="font-size:15px;font-weight:900;color:var(--text);">'+gross.toLocaleString('ko-KR')+'원</span></div>';
+  rows += '<div style="height:8px;"></div>';
+
+  if(S.empType==='daily'){
+    // 일용직 정확 계산 박스
+    rows += '<div style="background:var(--card);border-radius:8px;padding:10px 12px;margin-bottom:8px;">';
+    rows += '<div style="font-size:11px;color:var(--green);font-weight:800;margin-bottom:6px;">✅ '+empLabel+'</div>';
+    Object.keys(detail).forEach(function(k){
+      rows += '<div class="tax-row"><span class="tax-key">'+k+'</span><span class="tax-val" style="color:var(--red);">-'+detail[k]+'</span></div>';
+    });
+    rows += '<div class="tax-row" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">';
+    rows += '<span class="tax-key" style="color:var(--text);font-weight:800;">실수령액</span>';
+    rows += '<span class="tax-val highlight">'+net.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '</div>';
+    // 3.3% 비교
+    rows += '<div style="background:var(--card);border-radius:8px;padding:10px 12px;">';
+    rows += '<div style="font-size:11px;color:var(--sub);font-weight:800;margin-bottom:6px;">📊 프리랜서 3.3% 비교</div>';
+    rows += '<div class="tax-row"><span class="tax-key">공제액(3.3%)</span><span class="tax-val" style="color:var(--red);">-'+deduct33.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div class="tax-row" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">';
+    rows += '<span class="tax-key" style="color:var(--sub);">3.3% 실수령</span>';
+    rows += '<span class="tax-val" style="font-size:15px;font-weight:900;color:var(--sub);">'+net33.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div style="font-size:11px;color:var(--green);margin-top:5px;">💡 일용직이 '+Math.abs(net-net33).toLocaleString('ko-KR')+'원 더 유리</div>';
+    rows += '</div>';
+
+  } else if(S.empType==='freelance'){
+    // 프리랜서 3.3% 박스
+    rows += '<div style="background:var(--card);border-radius:8px;padding:10px 12px;margin-bottom:8px;">';
+    rows += '<div style="font-size:11px;color:var(--orange);font-weight:800;margin-bottom:6px;">💼 '+empLabel+'</div>';
+    Object.keys(detail).forEach(function(k){
+      rows += '<div class="tax-row"><span class="tax-key">'+k+'</span><span class="tax-val" style="color:var(--red);">-'+detail[k]+'</span></div>';
+    });
+    rows += '<div class="tax-row" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">';
+    rows += '<span class="tax-key" style="color:var(--text);font-weight:800;">실수령액</span>';
+    rows += '<span class="tax-val highlight">'+net.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '</div>';
+    // 일용직 비교
+    var r_daily_cmp = calcTax(S.amountMode==="uniform"?S.amount:Math.round(gross/days), days, "daily");
+    rows += '<div style="background:var(--card);border-radius:8px;padding:10px 12px;">';
+    rows += '<div style="font-size:11px;color:var(--sub);font-weight:800;margin-bottom:6px;">📊 일용직 정확계산 비교</div>';
+    rows += '<div class="tax-row"><span class="tax-key">일용직 공제액</span><span class="tax-val" style="color:var(--red);">-'+r_daily_cmp.deduct.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div class="tax-row" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">';
+    rows += '<span class="tax-key" style="color:var(--sub);">일용직 실수령</span>';
+    rows += '<span class="tax-val" style="font-size:15px;font-weight:900;color:var(--sub);">'+r_daily_cmp.net.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div style="font-size:11px;color:var(--green);margin-top:5px;">💡 일용직이 '+Math.abs(r_daily_cmp.net-net).toLocaleString('ko-KR')+'원 더 유리</div>';
+    rows += '</div>';
+
+  } else {
+    // 개인사업자 박스
+    var vat = Math.floor(gross * 0.1);
+    rows += '<div style="background:var(--card);border-radius:8px;padding:10px 12px;margin-bottom:8px;">';
+    rows += '<div style="font-size:11px;color:var(--orange);font-weight:800;margin-bottom:6px;">🧾 '+empLabel+'</div>';
+    rows += '<div class="tax-row"><span class="tax-key">공급가액</span><span class="tax-val">'+gross.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div class="tax-row"><span class="tax-key">부가세(10%)</span><span class="tax-val" style="color:var(--orange);">+'+vat.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div class="tax-row" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">';
+    rows += '<span class="tax-key" style="color:var(--text);font-weight:800;">총 청구액(VAT포함)</span>';
+    rows += '<span class="tax-val highlight">'+(gross+vat).toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div style="font-size:11px;color:var(--muted);margin-top:8px;padding:6px 8px;background:rgba(255,107,53,0.07);border-radius:6px;">💡 세금계산서 발행 기준 · 원천징수 없음<br>부가세는 분기별 별도 신고·납부</div>';
+    rows += '</div>';
+    // 프리랜서 3.3% 비교
+    rows += '<div style="background:var(--card);border-radius:8px;padding:10px 12px;">';
+    rows += '<div style="font-size:11px;color:var(--sub);font-weight:800;margin-bottom:6px;">📊 프리랜서 3.3% 비교</div>';
+    rows += '<div class="tax-row"><span class="tax-key">공제액(3.3%)</span><span class="tax-val" style="color:var(--red);">-'+deduct33.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '<div class="tax-row" style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;">';
+    rows += '<span class="tax-key" style="color:var(--sub);">3.3% 실수령</span>';
+    rows += '<span class="tax-val" style="font-size:15px;font-weight:900;color:var(--sub);">'+net33.toLocaleString('ko-KR')+'원</span></div>';
+    rows += '</div>';
+  }
+
+  document.getElementById('tax-info').innerHTML = rows;
+  renderFinalTotal();
+}
+
+/* ===== 계좌 ===== */
+function toggleAccountEdit(){
+  var wrap=document.getElementById('account-edit-wrap'),btn=document.getElementById('account-edit-btn');
+  if(wrap.classList.contains('hidden')){document.getElementById('account-input').value=S.account;wrap.classList.remove('hidden');btn.textContent='✕ 닫기';}
+  else{wrap.classList.add('hidden');btn.textContent='✏️ 변경';}
+}
+function saveAccount(){
+  var a=document.getElementById('account-input').value.trim();
+  if(!a){alert('계좌번호를 입력해주세요.');return;}
+  S.account=a;trySave('fn_account',a);
+  document.getElementById('account-display').textContent=a;
+  document.getElementById('account-edit-wrap').classList.add('hidden');
+  document.getElementById('account-edit-btn').textContent='✏️ 변경';
+  updateClaimBtn();
+}
+
+/* ===== 신분 정보 ===== */
+function setMsgAmtMode(m){
+  S.msgAmtMode = m;
+  document.getElementById('msg-gross-btn').classList.toggle('on', m==='gross');
+  document.getElementById('msg-net-btn').classList.toggle('on',   m==='net');
+  document.getElementById('msg-both-btn').classList.toggle('on',  m==='both');
+  // 미리보기 갱신
+  var prev = document.getElementById('msg-preview');
+  if(prev && prev.textContent) prev.textContent = buildMsg();
+}
+
+function setIdMode(m){
+  S.idMode=m;
+  ['none','resident'].forEach(function(x){document.getElementById('id-btn-'+x).classList.toggle('on',x===m);});
+  document.getElementById('id-resident-section').classList.toggle('hidden',m!=='resident');
+}
+function fmtResident(el){var v=el.value.replace(/[^0-9]/g,'');if(v.length>6)v=v.slice(0,6)+'-'+v.slice(6,13);el.value=v;S.residentNum=v;}
+
+
+/* ===== 청구 버튼 ===== */
+function updateClaimBtn(){
+  var ok=S.name&&S.account&&S.selectedDates.length>0;
+  document.getElementById('claim-btn').disabled=!ok;
+  var msgs=[];
+  if(!S.name)                msgs.push('· 프로필에서 이름 설정 필요');
+  if(!S.account)             msgs.push('· 입금 계좌 설정 필요');
+  if(!S.selectedDates.length)msgs.push('· 작업 날짜 선택 필요');
+  document.getElementById('claim-hint').innerHTML=msgs.join('<br>');
+}
+
+/* ===== CONFIRM ===== */
+function goConfirm(){
+  var days=S.selectedDates.length;
+  var gross,deduct,net;
+  if(S.amountMode==='uniform'){var r=calcTax(S.amount,days,S.empType);gross=r.gross;deduct=r.deduct;net=r.net;}
+  else{gross=0;deduct=0;S.selectedDates.forEach(function(k){var r=calcTax(S.individualAmounts[k]||0,1,S.empType);gross+=r.gross;deduct+=r.deduct;});net=gross-deduct;}
+
+  var datesStr=S.selectedDates.map(function(k){var p=k.split('-');return parseInt(p[1])+'월'+parseInt(p[2])+'일';}).join(', ');
+  var idStr=S.idMode==='none'?'미첨부':S.idMode==='resident'?'주민번호 첨부':'미첨부';
+  var empStr=S.empType==='daily'?'일용직':S.empType==='freelance'?'프리랜서(3.3%)':'개인사업자';
+
+  document.getElementById('c-name').textContent   =S.name+' '+S.jobTitle;
+  document.getElementById('c-site').textContent   =S.site;
+  document.getElementById('c-dates').textContent  =datesStr+' ('+days+'일)';
+  document.getElementById('c-emp').textContent    =empStr;
+  document.getElementById('c-gross').textContent  =gross.toLocaleString('ko-KR')+'원';
+  document.getElementById('c-deduct').textContent ='-'+deduct.toLocaleString('ko-KR')+'원';
+  document.getElementById('c-amount').textContent =net.toLocaleString('ko-KR')+'원';
+  document.getElementById('c-account').textContent=S.account;
+  document.getElementById('c-id').textContent     =idStr;
+  // 경비
+  var expTotal = getExpenseTotal();
+  if(S.expenses.length && expTotal > 0){
+    document.getElementById('c-expense-row').style.display = 'flex';
+    document.getElementById('c-expense').textContent = S.expenses.length+'건 / '+expTotal.toLocaleString('ko-KR')+'원';
+    document.getElementById('c-total-row').style.display = 'flex';
+    document.getElementById('c-total').textContent = (net + expTotal).toLocaleString('ko-KR')+'원';
+  } else {
+    document.getElementById('c-expense-row').style.display = 'none';
+    document.getElementById('c-total-row').style.display = 'none';
+  }
+  document.getElementById('msg-preview').textContent=buildMsg();
+  show('page-confirm');
+}
+
+/* ===== 메시지 빌드 ===== */
+/* ===== 기타경비 ===== */
+function addExpense(){
+  S.expenses.push({name:'', amount:0});
+  renderExpenses();
+}
+function removeExpense(i){
+  S.expenses.splice(i,1);
+  renderExpenses();
+}
+function updateExpenseName(i, val){ S.expenses[i].name = val; }
+function updateExpenseAmt(i, val){
+  var v = parseInt(val.replace(/,/g,''), 10);
+  S.expenses[i].amount = isNaN(v)||v<0 ? 0 : v;
+  renderExpenseTotal();
+}
+function getExpenseTotal(){
+  return S.expenses.reduce(function(s,e){ return s+(e.amount||0); }, 0);
+}
+function renderExpenses(){
+  var list = document.getElementById('expense-list');
+  if(!S.expenses.length){
+    list.innerHTML = '';
+    renderExpenseTotal();
+    return;
+  }
+  list.innerHTML = S.expenses.map(function(e,i){
+    return '<div class="expense-item">'
+      +'<input class="expense-name" type="text" placeholder="항목명 (예: 자재비)" value="'+e.name+'" oninput="updateExpenseName('+i+',this.value)">'
+      +'<input class="expense-amt" type="number" placeholder="금액" value="'+(e.amount||'')+'" oninput="updateExpenseAmt('+i+',this.value)">'
+      +'<button class="expense-del" onclick="removeExpense('+i+')">✕</button>'
+      +'</div>';
+  }).join('');
+  renderExpenseTotal();
+}
+function renderExpenseTotal(){
+  var expTotal = getExpenseTotal();
+  var totalEl  = document.getElementById('expense-total');
+  var totalVal = document.getElementById('expense-total-val');
+  if(S.expenses.length > 0){
+    totalEl.style.display = 'flex';
+    totalVal.textContent = expTotal.toLocaleString('ko-KR')+'원';
+  } else {
+    totalEl.style.display = 'none';
+  }
+  // STEP2 세금 박스 하단에 최종 합계 표시
+  renderFinalTotal();
+}
+
+function renderFinalTotal(){
+  var el = document.getElementById('final-total-box');
+  if(!el) return;
+  var days = S.selectedDates.length;
+  if(days === 0){ el.style.display='none'; return; }
+  var gross=0, deduct=0, net=0;
+  if(S.amountMode==='uniform'){
+    var r=calcTax(S.amount,days,S.empType); gross=r.gross; deduct=r.deduct; net=r.net;
+  } else {
+    S.selectedDates.forEach(function(k){
+      var r=calcTax(S.individualAmounts[k]||0,1,S.empType);
+      gross+=r.gross; deduct+=r.deduct;
+    });
+    net=gross-deduct;
+  }
+  var expTotal = getExpenseTotal();
+  var finalTotal = net + expTotal;
+  var html = '';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">';
+  html += '<span style="font-size:13px;color:var(--sub);">실수령액</span>';
+  html += '<span style="font-size:15px;font-weight:700;color:var(--text);">'+net.toLocaleString('ko-KR')+'원</span></div>';
+  if(expTotal > 0){
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">';
+    html += '<span style="font-size:13px;color:var(--sub);">기타 경비</span>';
+    html += '<span style="font-size:15px;font-weight:700;color:var(--text);">+'+expTotal.toLocaleString('ko-KR')+'원</span></div>';
+  }
+  html += '<div style="border-top:1.5px solid var(--orange);margin:8px 0 4px;"></div>';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;">';
+  html += '<span style="font-size:14px;font-weight:800;color:var(--text);">🏆 최종 합계</span>';
+  html += '<span style="font-size:22px;font-weight:900;color:var(--orange);">'+finalTotal.toLocaleString('ko-KR')+'원</span></div>';
+  el.style.display = 'block';
+  el.innerHTML = html;
+}
+
+function buildMsg(){
+  var days=S.selectedDates.length, gross, deduct, net;
+  if(S.amountMode==='uniform'){var r=calcTax(S.amount,days,S.empType);gross=r.gross;deduct=r.deduct;net=r.net;}
+  else{gross=0;deduct=0;S.selectedDates.forEach(function(k){var r=calcTax(S.individualAmounts[k]||0,1,S.empType);gross+=r.gross;deduct+=r.deduct;});net=gross-deduct;}
+
+  var dows=['(일)','(월)','(화)','(수)','(목)','(금)','(토)'];
+  var datesLine='';
+  if(S.amountMode==='individual'){
+    datesLine=S.selectedDates.map(function(k){var p=k.split('-');return '  '+parseInt(p[1])+'월'+parseInt(p[2])+'일 : '+(S.individualAmounts[k]||0).toLocaleString('ko-KR')+'원';}).join('\n');
+  } else {
+    var dl=S.selectedDates.map(function(k){var p=k.split('-');return parseInt(p[1])+'월'+parseInt(p[2])+'일';}).join(', ');
+    datesLine='  '+dl+'\n  ('+days+'일 × '+S.amount.toLocaleString('ko-KR')+'원)';
+  }
+  var empLabel=S.empType==='daily'?'일용직':S.empType==='freelance'?'프리랜서(3.3%)':'개인사업자';
+  var idLine='';
+  if(S.idMode==='resident'&&S.residentNum) idLine='\n🪪 주민번호: '+S.residentNum;
+
+  // 금액 표시 모드
+  var amtLine = '';
+  if(S.empType === 'biz'){
+    // 개인사업자: 공급가액 + 부가세
+    var vatAmt = Math.floor(gross * 0.1);
+    amtLine = '💰 공급가액: '+gross.toLocaleString('ko-KR')+'원\n'
+            + '🧾 부가세(10%): +'+vatAmt.toLocaleString('ko-KR')+'원\n'
+            + '✅ 총 청구액(VAT포함): '+(gross+vatAmt).toLocaleString('ko-KR')+'원';
+  } else if(S.msgAmtMode === 'gross'){
+    amtLine = '💰 청구 금액: '+gross.toLocaleString('ko-KR')+'원';
+  } else if(S.msgAmtMode === 'net'){
+    amtLine = '💰 실수령액(세후): '+net.toLocaleString('ko-KR')+'원';
+  } else {
+    amtLine = '💰 세전 금액: '+gross.toLocaleString('ko-KR')+'원\n'
+            + '📉 공  제 액: -'+deduct.toLocaleString('ko-KR')+'원\n'
+            + '✅ 실수령액: '+net.toLocaleString('ko-KR')+'원';
+  }
+
+  var remarkLine = S.remark ? '\n📝 특기사항: '+S.remark : '';
+  var expLine = '';
+  var expTotal2 = getExpenseTotal();
+  if(S.expenses.length){
+    expLine = '\n\n🧾 기타 경비:\n'
+      + S.expenses.map(function(e){ return '  '+e.name+': '+(e.amount||0).toLocaleString('ko-KR')+'원'; }).join('\n')
+      + '\n  경비 합계: '+expTotal2.toLocaleString('ko-KR')+'원';
+  }
+  // 최종합계 = 실수령 + 경비
+  var finalAmt = net + expTotal2;
+  var finalLine = expTotal2>0 ? '\n\n🏆 최종 합계: '+finalAmt.toLocaleString('ko-KR')+'원' : '';
+  return '📋 결제 올림\n'
+    +S.name+' '+S.jobTitle+' — '+S.site+'\n\n'
+    +'📅 작업 날짜:\n'+datesLine+'\n\n'
+    +'👷 고용 형태: '+empLabel+'\n'
+    +amtLine+'\n'
+    +'🏦 입금 계좌: '+S.account
+    +idLine
+    +expLine
+    +finalLine
+    +remarkLine;
+}
+
+/* ===== 카카오톡 전송 =====
+  1순위: navigator.share  → 모바일 공유 시트 (카카오톡 선택 가능) — 이전에 됐던 방식
+  2순위: 메시지 직접 보여주기 → 사용자가 복사해서 카카오톡에 붙여넣기
+*/
+function doKakaoSend(){
+  var msg = buildMsg();
+
+  // navigator.share — 모바일 공유 시트 (카카오톡 포함) 바로 열림
+  if(navigator.share){
+    navigator.share({text: msg})
+      .then(function(){ goSimulate(); })
+      .catch(function(err){
+        if(err && err.name === 'AbortError') return; // 사용자 취소 → 그냥 유지
+        // 그 외 오류 → 클립보드 복사
+        forceCopy(msg);
+        document.getElementById('kakao-sub-txt').textContent='📋 복사 완료! 카카오톡 열고 붙여넣기 해주세요.';
+      });
+    return;
+  }
+
+  // Web Share 미지원 환경 → 클립보드 복사
+  forceCopy(msg);
+  document.getElementById('kakao-sub-txt').textContent='📋 복사 완료! 카카오톡 열고 붙여넣기 해주세요.';
+}
+
+function forceCopy(msg){
+  var ta=document.createElement('textarea');
+  ta.value=msg; ta.setAttribute('readonly','');
+  ta.style.cssText='position:fixed;top:0;left:0;width:2px;height:2px;opacity:0;';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select(); ta.setSelectionRange(0,99999);
+  try{ document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+function showMsgFallback(msg){
+  // textarea에 메시지 표시 → 사용자가 직접 선택 복사
+  var existing = document.getElementById('msg-fallback-area');
+  if(existing){ existing.remove(); }
+  var wrap = document.createElement('div');
+  wrap.id = 'msg-fallback-area';
+  wrap.style.cssText = 'margin-top:12px;';
+  wrap.innerHTML =
+    '<div style="font-size:12px;color:var(--orange);font-weight:800;margin-bottom:6px;">아래 메시지를 길게 눌러 전체 선택 → 복사 후 카카오톡에 붙여넣기</div>'
+    +'<textarea id="msg-fallback-ta" readonly style="width:100%;height:160px;background:var(--dark);border:1.5px solid var(--orange);color:var(--text);border-radius:10px;padding:12px;font-size:13px;font-family:inherit;line-height:1.7;resize:none;"></textarea>';
+  var btnArea = document.querySelector('.kakao-btn').parentNode;
+  btnArea.insertBefore(wrap, document.getElementById('kakao-sub-txt'));
+  document.getElementById('msg-fallback-ta').value = msg;
+  document.getElementById('msg-fallback-ta').select();
+  document.getElementById('kakao-sub-txt').textContent = '위 메시지를 복사해서 카카오톡에 보내주세요.';
+}
+
+/* ===== 완료 화면 ===== */
+function goSimulate(){
+  var days=S.selectedDates.length,gross,deduct,net;
+  if(S.amountMode==='uniform'){var r=calcTax(S.amount,days,S.empType);gross=r.gross;deduct=r.deduct;net=r.net;}
+  else{gross=0;deduct=0;S.selectedDates.forEach(function(k){var r=calcTax(S.individualAmounts[k]||0,1,S.empType);gross+=r.gross;deduct+=r.deduct;});net=gross-deduct;}
+  var ds=S.selectedDates.map(function(k){var p=k.split('-');return parseInt(p[1])+'월'+parseInt(p[2])+'일';}).join(', ');
+  document.getElementById('done-msg').innerHTML=
+    '📢 <strong>'+S.name+' '+S.jobTitle+'</strong> — <strong>'+S.site+'</strong><br><br>'
+    +'📅 작업일: '+ds+' ('+days+'일)<br>'
+    +'💰 세전: '+gross.toLocaleString('ko-KR')+'원 → 공제: -'+deduct.toLocaleString('ko-KR')+'원<br>'
+    +'✅ 실수령액: <strong style="color:var(--orange)">'+net.toLocaleString('ko-KR')+'원</strong><br>'
+    +'🏦 입금 계좌: '+S.account+'<br><br>'
+    +(S.remark?'<br><br>📝 특기사항: '+S.remark:'');
+  show('page-done');
+}
+
+/* ===== 다운로드 ===== */
+function downloadFile(){
+  var ds=document.getElementById('today-date').textContent;
+  var days=S.selectedDates.length,gross,deduct,net;
+  if(S.amountMode==='uniform'){var r=calcTax(S.amount,days,S.empType);gross=r.gross;deduct=r.deduct;net=r.net;}
+  else{gross=0;deduct=0;S.selectedDates.forEach(function(k){var r=calcTax(S.individualAmounts[k]||0,1,S.empType);gross+=r.gross;deduct+=r.deduct;});net=gross-deduct;}
+  var txt='================================\n       현장 작업 보고서\n================================\n'
+    +'작성일  : '+ds+'\n이름/호칭: '+S.name+' '+S.jobTitle+'\n현  장  : '+S.site+'\n'
+    +'고용형태: '+(S.empType==='daily'?'일용직':S.empType==='freelance'?'프리랜서(3.3%)':'개인사업자')+'\n'
+    +'작업날짜: '+S.selectedDates.join(', ')+'\n작업일수: '+days+'일\n'
+    +'세전금액: '+gross.toLocaleString('ko-KR')+'원\n'
+    +'공 제 액: -'+deduct.toLocaleString('ko-KR')+'원\n'
+    +'실수령액: '+net.toLocaleString('ko-KR')+'원\n'
+    +'입금계좌: '+S.account+'\n'
+    +(S.expenses.length?'경  비:\n'+S.expenses.map(function(e){return '  '+e.name+': '+(e.amount||0).toLocaleString('ko-KR')+'원';}).join('\n')+'\n경비합계: '+getExpenseTotal().toLocaleString('ko-KR')+'원\n':'')
+    +(S.remark?'특기사항: '+S.remark+'\n':'')
+    +'================================\n';
+  var fname=new Date().toISOString().slice(0,10)+'_'+S.name+'_'+S.site+'.txt';
+  var blob=new Blob([txt],{type:'text/plain;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download=fname;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+/* ===== 재시작 ===== */
+function restart(){
+  S.amount=350000;S.amountMode='uniform';S.empType='daily';S.remark='';S.expenses=[];
+  S.selectedDates=[];S.individualAmounts={};
+  S.idMode='none';S.residentNum='';S.idFileUrl='';
+  document.getElementById('amount-display').textContent='350,000원';
+  document.getElementById('amount-display-wrap').classList.remove('hidden');
+  document.getElementById('amount-input-wrap').classList.add('hidden');
+  setAmountMode('uniform');setEmpType('daily');setIdMode('none');setMsgAmtMode('gross');
+  document.getElementById('resident-number').value='';
+  document.getElementById('remark-input').value='';
+  renderExpenses();
+  document.getElementById('kakao-sub-txt').textContent='📱 카카오톡 앱이 바로 열립니다';
+  var now=new Date();calYear=now.getFullYear();calMonth=now.getMonth();
+  renderCal();renderTax();updateClaimBtn();show('page-report');
+}
+
+function show(id){
+  ['page-report','page-confirm','page-done'].forEach(function(p){document.getElementById(p).classList.toggle('hidden',p!==id);});
+  window.scrollTo(0,0);
+}
+</script>
+<script>
+// Service Worker 등록 (PWA 오프라인 지원)
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    // SW 코드를 Blob으로 인라인 생성 (별도 파일 불필요)
+    var swCode = `
+const CACHE = 'jegyeoleum-v1';
+const URLS  = [location.href];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(URLS)));
+});
+self.addEventListener('fetch', e => {
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+});
+    `;
+    var blob = new Blob([swCode], {type:'application/javascript'});
+    var swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl).catch(function(){});
+  });
+}
+
+// PWA 설치 배너 직접 제어
+var deferredPrompt;
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredPrompt = e;
+  // 설치 안내 배너 표시
+  var banner = document.getElementById('pwa-banner');
+  if(banner) banner.style.display = 'flex';
+});
+window.addEventListener('appinstalled', function(){
+  var banner = document.getElementById('pwa-banner');
+  if(banner) banner.style.display = 'none';
+});
+function installPWA(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function(){ deferredPrompt=null; });
+  }
+}
+</script>
+</body>
+</html>
